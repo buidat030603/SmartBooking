@@ -1,0 +1,70 @@
+# .NET / Visual Studio / Rider / VS Code build artifacts
+bin/
+obj/
+out/
+[Dd]ebug/
+[Dd]ebugPublic/
+[Rr]elease/
+[Rr]eleases/
+x64/
+x86/
+[Ww][Ii][Nn]32/
+[Aa][Rr][Mm]/
+[Aa][Rr][Mm]64/
+bld/
+[Bb]in/
+[Oo]bj/
+[Ll]og/
+[Ll]ogs/
+
+# User-specific files
+*.rsuser
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.userprefs
+
+# Visual Studio cache / options
+.vs/
+*.vsidx
+*.csproj.user
+
+# Rider
+.idea/
+*.sln.iml
+
+# VS Code (keep workspace config if needed, ignore local cache)
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# Test results & coverage
+TestResults/
+coverage/
+*.trx
+*.coverage
+*.coveragexml
+
+# NuGet packages & caches
+*.nupkg
+*.snupkg
+packages/
+project.lock.json
+project.fragment.lock.json
+artifacts/
+
+# Local secrets & environment files
+appsettings.*.local.json
+appsettings.Development.json
+secrets.json
+.env
+*.pfx
+*.key
+
+# OS generated files
+.DS_Store
+Thumbs.db
+desktop.ini
