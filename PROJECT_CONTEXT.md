@@ -43,9 +43,9 @@ SmartBooking API - Project Context & AI Collaboration Guide
 5. Tối ưu token: Chỉ đọc `DATABASE_SCHEMA.md` khi làm các tác vụ liên quan đến Entity, EF Core, Migration, Dapper hoặc SQL Server.
 
 ## 4. Trạng thái hiện tại (Luôn giữ ngắn gọn)
-• Giai đoạn: Đã xong Task 1–4 (Solution 4 tầng, DB 8 bảng đã siết chặt & đồng bộ 100%, EF Core 9.0.23, Seed Data idempotent `3/3/9/36`, đã review sạch).
+• Giai đoạn: Đã xong Task 1–8 (Nền tảng Clean Architecture, DB 8 bảng, Seed Data, Global Exception Handling + Serilog, đầy đủ Auth: Register/Login JWT/Refresh Token Rotation/Logout + Swagger Bearer, đã review & fix sạch).
 
-• Việc ưu tiên ngày mai: Làm **Task 5** – Thiết lập Global Exception Handling Middleware (400/401/403/404/409) & Serilog.
+• Việc ưu tiên ngày mai: Làm **Task 9** – API Xem/Cập nhật thông tin cá nhân & Đổi mật khẩu (kết thúc Tuần 1), sau đó sang **Task 10** (Branches CRUD).
 
 ## 5. Quy trình "Chốt ngày" (Trigger: `/chotngay` hoặc "Tổng kết ngày")
 Khi người dùng gõ `/chotngay` hoặc "Tổng kết ngày", AI BẮT BUỘC thực hiện 3 việc sau mà không cần hỏi lại:
@@ -65,10 +65,10 @@ Khi người dùng gõ `/chotngay` hoặc "Tổng kết ngày", AI BẮT BUỘC 
 - [x] **Task 2:** Chạy script `init_database.sql` tạo 8 bảng trên SSMS (Check Constraints, Covering Index, seed 3 Roles)
 - [x] **Task 3:** Tạo Entities (Domain) và cấu hình `AppDbContext` bằng Fluent API (`IsRowVersion()` cho `Courts` & `Bookings`)
 - [x] **Task 4:** Tạo Seed Data mẫu (`DbInitializer.cs`) cho 3–4 chi nhánh Hà Nội, sân & `PricingRules` mẫu
-- [ ] **Task 5:** Thiết lập Global Exception Handling Middleware (400/401/403/404/409) & Serilog
-- [ ] **Task 6:** API Đăng ký (`Register`) + FluentValidation + BCrypt + gán role `Customer`
-- [ ] **Task 7:** API Đăng nhập (`Login`) trả JWT Access + Refresh Token (lưu DB, cấu hình Swagger Auth)
-- [ ] **Task 8:** API Làm mới Token (Refresh Token Rotation) & Đăng xuất (`IsRevoked = 1`)
+- [x] **Task 5:** Thiết lập Global Exception Handling Middleware (400/401/403/404/409) & Serilog
+- [x] **Task 6:** API Đăng ký (`Register`) + FluentValidation + BCrypt + gán role `Customer`
+- [x] **Task 7:** API Đăng nhập (`Login`) trả JWT Access + Refresh Token (lưu DB, cấu hình Swagger Auth)
+- [x] **Task 8:** API Làm mới Token (Refresh Token Rotation) & Đăng xuất (`IsRevoked = 1`)
 - [ ] **Task 9:** API Xem/Cập nhật thông tin cá nhân & Đổi mật khẩu
 
 ### Tuần 2 (29/12 – 04/01): Chi nhánh, Sân, Giá động & Đặt sân lõi

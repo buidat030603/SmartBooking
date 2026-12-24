@@ -70,3 +70,39 @@ Lịch sử tiến độ
   2. Tại sao phải dùng `using var scope = app.Services.CreateScope()` khi seed DB trong `Program.cs`? -> Vì `AppDbContext` có lifetime `Scoped` (không thread-safe), không thể resolve trực tiếp từ root `app.Services` (`Singleton`).
 
   3. Tại sao `Branches.ManagerId` và `UQ_Payments_BookingId` quan trọng? -> `ManagerId` giúp kiểm tra quyền sở hữu ở tầng API (chống IDOR giữa các chi nhánh), còn `UQ_Payments_BookingId` đảm bảo quan hệ 1-1 chặt chẽ ở tầng DB ngay cả khi có request thanh toán đồng thời.
+
+
+[24/12/2026] - Global Exception Handling, Serilog & Hệ thống Auth (Register, Login JWT, Refresh Token Rotation, Logout)
+
+• Đã hoàn thành:
+
+  • **Task 5 (Global Exception Handling & Serilog):**
+    • Tạo bộ Domain Exceptions độc lập HTTP trong `SmartBooking.Domain/Exceptions/` (`AppException`, `BadRequestException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ConflictException`).
+    • Tạo `ExceptionHandlingMiddleware.cs` & `ApiErrorResponse.cs` trong `SmartBooking.WebAPI/Middlewares/` trả JSON lỗi chuẩn camelCase (`400`/`401`/`403`/`404`/`409`/`500`), bắt cả `DbUpdateConcurrencyException` (`409`) và `DbUpdateException` lỗi Unique `2601`/`2627` (`409`).
+    • Tích hợp `Serilog.AspNetCore` `9.0.0` (Console + rolling File `logs/smartbooking-.log` giữ 14 ngày, `CreateBootstrapLogger()`, `UseSerilogRequestLogging()` đặt ngoài `ExceptionHandlingMiddleware`).
+
+  • **Task 6 (API Đăng ký `POST /api/auth/register`):**
+    • Cài `FluentValidation` & `FluentValidation.DependencyInjectionExtensions` `12.2.0` (`Application`), `BCrypt.Net-Next` `4.2.0` (`Infrastructure`).
+    • Tạo `RegisterRequest`, `RegisterResponse`, `RegisterRequestValidator`, `IPasswordHasher`, `IUserRepository`, `IAuthService`, `AuthService`, `Application/DependencyInjection.cs`, `PasswordHasher` (BCrypt `WorkFactor = 11`), `UserRepository`, `AuthController`.
+    • Chuẩn hóa email (`Trim().ToLowerInvariant()`), gán cứng role `Customer` chống Privilege Escalation, không trả `PasswordHash`.
+
+  • **Task 7 (API Đăng nhập `POST /api/auth/login` + JWT + Swagger Auth):**
+    • Cài `System.IdentityModel.Tokens.Jwt` `8.6.0` (`Infrastructure`), `Microsoft.AspNetCore.Authentication.JwtBearer` `9.0.12` & `Swashbuckle.AspNetCore` `7.2.0` (`WebAPI`).
+    • Tạo `LoginRequest`, `AuthResponse`, `LoginRequestValidator`, `IJwtTokenGenerator`, `JwtOptions`, `JwtTokenGenerator` (HS256 + Refresh Token CSPRNG `RandomNumberGenerator.GetBytes(64)`).
+    • Cấu hình JWT Bearer (`ClockSkew = TimeSpan.Zero`, `JwtBearerEvents` đồng bộ JSON `401`/`403`), validate đủ `JwtOptions` khi khởi động và bật Swagger UI có nút Authorize (Bearer).
+
+  • **Task 8 (Refresh Token Rotation `POST /api/auth/refresh` & Đăng xuất `POST /api/auth/logout`) + Review fixes:**
+    • Tạo `RefreshTokenRequest`, `LogoutRequest` kèm validators và 2 endpoint `/api/auth/refresh`, `/api/auth/logout`.
+    • Chống Race Condition khi refresh đồng thời bằng atomic conditional `ExecuteUpdateAsync` (`WHERE Id = @id AND IsRevoked = 0`) + Reuse Detection (thu hồi toàn bộ token đang hoạt động của user khi phát hiện tái sử dụng token cũ).
+    • Tối ưu `LogoutAsync` bằng `RevokeRefreshTokenAsync` (`ExecuteUpdateAsync` 1 câu `UPDATE`, không JOIN thừa `Users`/`Roles`); gỡ package thừa `Microsoft.AspNetCore.OpenApi` và xóa `SmartBooking.Application/Class1.cs`.
+
+• Lỗi đã gặp & Cách xử lý:
+
+  • `Serilog.AspNetCore` bản mới nhất (`11.0.1`) kéo theo `Microsoft.Extensions.* 11.0.0` gây cảnh báo không hỗ trợ `net9.0` -> Ghim phiên bản `Serilog.AspNetCore` `9.0.0` cho khớp `.NET 9.0` (0 warning).
+  • `CS1503` khi gọi `services.Configure<JwtOptions>(configuration.GetSection(...))` trong `Infrastructure` do không cài `Microsoft.Extensions.Options.ConfigurationExtensions` -> Bind trực tiếp bằng `Action<JwtOptions>` từ `IConfiguration` trong `Infrastructure/DependencyInjection.cs`.
+  • `SocketException 10048 (address already in use)` cổng `5224` khi chạy thử API -> Dừng tiến trình `SmartBooking.WebAPI` cũ chiếm cổng trước khi chạy lại.
+
+• Kiến thức phỏng vấn cần nhớ:
+
+  1. Tại sao cần Refresh Token Rotation kết hợp atomic `UPDATE ... WHERE IsRevoked = 0` và Reuse Detection? -> Đảm bảo mỗi Refresh Token chỉ dùng được đúng 1 lần ngay cả khi có 2 request song song (chống Race Condition); nếu token đã bị thu hồi vẫn bị gửi lại, hệ thống phát hiện nguy cơ rò rỉ và thu hồi toàn bộ phiên đăng nhập của user đó.
+  2. Tại sao phải cấu hình `JwtBearerEvents` (`OnChallenge`, `OnForbidden`) dù đã có `ExceptionHandlingMiddleware`? -> Vì `JwtBearerMiddleware` và `AuthorizationMiddleware` trả trực tiếp HTTP `401`/`403` rỗng mà không ném exception nên không đi qua `ExceptionHandlingMiddleware`; cấu hình events giúp toàn bộ API trả chung 1 format `ApiErrorResponse`.

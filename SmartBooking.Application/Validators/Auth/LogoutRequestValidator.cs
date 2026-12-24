@@ -1,0 +1,13 @@
+using FluentValidation;
+using SmartBooking.Application.DTOs.Auth;
+
+namespace SmartBooking.Application.Validators.Auth;
+
+public sealed class LogoutRequestValidator : AbstractValidator<LogoutRequest>
+{
+    public LogoutRequestValidator()
+    {
+        RuleFor(x => x.RefreshToken)
+            .NotEmpty().WithMessage("Refresh token không được để trống.");
+    }
+}
