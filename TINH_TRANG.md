@@ -106,3 +106,45 @@ Lịch sử tiến độ
 
   1. Tại sao cần Refresh Token Rotation kết hợp atomic `UPDATE ... WHERE IsRevoked = 0` và Reuse Detection? -> Đảm bảo mỗi Refresh Token chỉ dùng được đúng 1 lần ngay cả khi có 2 request song song (chống Race Condition); nếu token đã bị thu hồi vẫn bị gửi lại, hệ thống phát hiện nguy cơ rò rỉ và thu hồi toàn bộ phiên đăng nhập của user đó.
   2. Tại sao phải cấu hình `JwtBearerEvents` (`OnChallenge`, `OnForbidden`) dù đã có `ExceptionHandlingMiddleware`? -> Vì `JwtBearerMiddleware` và `AuthorizationMiddleware` trả trực tiếp HTTP `401`/`403` rỗng mà không ném exception nên không đi qua `ExceptionHandlingMiddleware`; cấu hình events giúp toàn bộ API trả chung 1 format `ApiErrorResponse`.
+
+
+[31/12/2026] - User Profile, Chi nhánh, Tìm kiếm/Phân trang Sân, Bảng giá động & Review Fix 15 lỗi (Task 9–12)
+
+• Đã hoàn thành:
+
+  • **Task 9 (User Profile & Đổi mật khẩu):**
+    • Tạo `UsersController` (`GET /api/users/me`, `PUT /api/users/me`, `PUT /api/users/me/password`), `UserService`/`IUserService`, DTOs (`UserProfileResponse`, `UpdateProfileRequest`, `ChangePasswordRequest`), Validators, `ClaimsPrincipalExtensions` (lấy `UserId`/`Role`/`ReadAccessContext` từ JWT Claims, chống IDOR), mở rộng `UserRepository` (`GetByIdWithRoleAsNoTrackingAsync`, `GetByIdWithRoleForUpdateAsync`, `GetByIdForUpdateAsync`, `SaveChangesAndRevokeAllRefreshTokensAsync`).
+  • **Task 10 (Quản lý Chi nhánh `Branches` CRUD):**
+    • Tạo `BranchesController` (`GET/POST/PUT/DELETE /api/branches`), `BranchService`/`IBranchService`, `BranchRepository`/`IBranchRepository`, DTOs (`BranchResponse`, `CreateBranchRequest`, `UpdateBranchRequest`), Validators; hỗ trợ lọc theo quận, phân quyền Admin/Manager chống IDOR, Soft Delete (`IsActive = false`).
+  • **Task 11 (Xem, tìm kiếm, lọc & phân trang Sân `Courts`):**
+    • Tạo `PagedResult<T>`, `ReadAccessContext`, `CourtQueryParameters`, `CourtSummaryResponse`, `CourtDetailResponse`, `PricingRuleResponse`, `CourtQueryParametersValidator`, `CourtRepository.GetPagedAsync`/`GetDetailByIdAsync` (`IQueryable` + `AsNoTracking()` + `.Select()` projection tránh N+1, `ThenBy(Id)` ổn định phân trang).
+  • **Task 12 (Quản lý Sân & Bảng giá động `PricingRules`):**
+    • Tạo `CourtsController`, `PricingRulesController` (`/api/courts/{courtId}/pricing-rules`), `CourtService`/`ICourtService`, `PricingRuleService`/`IPricingRuleService`, `SportTypes`, `ValidationHelper`, DTOs & Validators cho tạo/cập nhật Sân và Bảng giá; kiểm tra giờ mở cửa chi nhánh và chống chồng chéo khung giờ `[Start, End)`.
+  • **Cấu hình & DI:** Cập nhật `Application/DependencyInjection.cs`, `Infrastructure/DependencyInjection.cs`, `WebAPI/Program.cs` (`JsonStringEnumConverter` + đồng bộ `InvalidModelStateResponseFactory` về `ApiErrorResponse`).
+
+• Lỗi đã gặp & Các lỗi phát hiện ở bước `/review` (15/15 `[Đã sửa]`, không còn tồn đọng; build 0 Warning, 0 Error):
+
+  • **Task 9:**
+    1. Thiếu kiểm tra `user.IsActive` trong `UserService` (`GetMyProfile`, `UpdateMyProfile`, `ChangePassword`) -> Thêm `EnsureUserActive` ném `403 ACCOUNT_DISABLED` `[Đã sửa]`.
+    2. Đổi mật khẩu và thu hồi Refresh Token chạy trên 2 transaction tách biệt -> Gộp vào `SaveChangesAndRevokeAllRefreshTokensAsync` bọc `BeginTransactionAsync()` `[Đã sửa]`.
+  • **Task 10:**
+    3. `GET /api/branches/{id}` để lộ chi nhánh `IsActive = false` cho khách vãng lai -> Lọc theo `ReadAccessContext` (khách nhận `404`) `[Đã sửa]`.
+    4. `GET /api/branches?includeInactive=true` rò rỉ chi nhánh tắt của Manager khác (IDOR đọc) -> Giới hạn Manager chỉ thấy thêm chi nhánh có `ManagerId == currentUserId` `[Đã sửa]`.
+    5. `BranchService.UpdateAsync` cho thu hẹp `OpenTime`/`CloseTime` làm vi phạm `PricingRules` hiện có -> Thêm `HasActivePricingRulesOutsideHoursAsync` chặn `409 BRANCH_HOURS_CONFLICT_PRICING_RULES` `[Đã sửa]`.
+    6. Manager gọi `PUT /api/branches/{id}` bỏ trống `managerId` (`null`) bị `403` & chưa chặn sửa chi nhánh đã tắt -> Kiểm tra `request.ManagerId.HasValue` và chặn `!branch.IsActive` `[Đã sửa]`.
+    7. `CourtCount` đếm cả sân `Inactive` -> Đếm `CourtStatus.Active` cho khách/public và đếm đủ cho Admin/Manager phụ trách `[Đã sửa]`.
+  • **Task 11:**
+    8. Rò rỉ sân/bảng giá non-active liên chi nhánh cho Manager (IDOR đọc) & âm thầm bỏ qua `query.Status` với Customer -> Áp dụng `ReadAccessContext` tách rõ quyền xem và luôn áp dụng bộ lọc `query.Status` `[Đã sửa]`.
+    9. `CourtQueryParametersValidator` thiếu `.IsInEnum()` cho `Status` và `MaximumLength` cho `Search`/`District`/`SportType` -> Bổ sung đủ rule validation `[Đã sửa]`.
+    10. `GetPagedAsync` vẫn chạy query thứ 2 dù `totalCount == 0` -> Early return `PagedResult` rỗng ngay sau `CountAsync` `[Đã sửa]`.
+  • **Task 12:**
+    11. Race Condition ở Check-Then-Act kiểm tra chồng chéo `PricingRules` -> Thêm `ExecuteWithCourtLockAsync` mở Transaction + khóa dòng sân cha `SELECT 1 FROM Courts WITH (UPDLOCK, HOLDLOCK) WHERE Id = @courtId` `[Đã sửa]`.
+    12. Thiếu `JsonStringEnumConverter` khiến `PUT /api/courts/{id}` từ chối `"status": "Maintenance"` và trả lỗi model binding lệch chuẩn -> Cấu hình `JsonStringEnumConverter` + `InvalidModelStateResponseFactory` trả `ApiErrorResponse` trong `Program.cs` `[Đã sửa]`.
+    13. `Court.RowVersion` chưa được dùng khi cập nhật sân (nguy cơ Lost Update) -> Trả/nhận `RowVersion` Base64 (8 byte) và gán `OriginalValue` qua `SetOriginalRowVersion` trước `SaveChangesAsync()` `[Đã sửa]`.
+    14. Thiếu check trạng thái Active của Branch/Court khi cập nhật sân/tạo-sửa bảng giá & rò rỉ rule ẩn cho Manager khác ở `GET pricing-rules` -> Thêm `EnsureBranchAndCourtActive` và lọc theo `ReadAccessContext.CanManageBranch` `[Đã sửa]`.
+    15. `SportType` chưa validate whitelist -> Tạo `SportTypes` (`Badminton`, `Football`, `Pickleball`), validate ở validator và chuẩn hóa casing khi lưu `[Đã sửa]`.
+
+• Kiến thức phỏng vấn cần nhớ:
+
+  1. Tại sao dùng `SELECT 1 FROM Courts WITH (UPDLOCK, HOLDLOCK) WHERE Id = @courtId` trong Transaction thay vì `IsolationLevel.Serializable` để chống Race Condition khi thêm/sửa `PricingRules`? -> Vì `Serializable` đặt range-lock trên bảng `PricingRules` dễ gây deadlock khi 2 transaction cùng đọc rồi chèn vào cùng khoảng; khóa độc quyền mức dòng (`UPDLOCK, HOLDLOCK`) trên bản ghi cha `Courts` chỉ tuần tự hóa thao tác trên đúng 1 sân đó, các sân khác vẫn chạy song song bình thường và không bị deadlock.
+  2. Tại sao EF Core có sẵn `.IsRowVersion()` nhưng vẫn có thể bị Lost Update nếu không gán lại `OriginalValue`? -> Vì nếu Service vừa `SELECT` entity mới nhất từ DB rồi gán field mới và `SaveChangesAsync()`, EF Core sẽ so sánh với `RowVersion` vừa mới đọc thay vì `RowVersion` mà client thấy lúc mở form; cần trả `RowVersion` (Base64) cho client, nhận lại khi `PUT` và gán `_context.Entry(entity).Property(e => e.RowVersion).OriginalValue = clientRowVersion` để EF Core sinh `WHERE RowVersion = @clientVersion` và ném `DbUpdateConcurrencyException (409)` khi có người khác sửa trước.

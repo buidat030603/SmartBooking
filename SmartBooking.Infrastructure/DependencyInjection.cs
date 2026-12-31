@@ -23,6 +23,8 @@ public static class DependencyInjection
             options.UseSqlServer(connectionString));
 
         services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IBranchRepository, BranchRepository>();
+        services.AddScoped<ICourtRepository, CourtRepository>();
 
         // PasswordHasher không giữ state nên đăng ký Singleton để tái sử dụng, giảm overhead cấp phát object.
         services.AddSingleton<IPasswordHasher, PasswordHasher>();

@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Serilog;
@@ -116,7 +118,39 @@ try
 
     builder.Services.AddAuthorization();
 
-    builder.Services.AddControllers();
+    builder.Services.AddControllers()
+        .AddJsonOptions(options =>
+        {
+            // Cho phép nhận và trả Enum dạng chuỗi (VD: "Active", "Maintenance", "Inactive") đồng bộ với DB và Swagger.
+            options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        })
+        .ConfigureApiBehaviorOptions(options =>
+        {
+            // Đồng bộ lỗi model binding / JSON deserialization (HTTP 400) về cùng format ApiErrorResponse.
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var errors = context.ModelState
+                    .Where(kvp => kvp.Value?.Errors.Count > 0)
+                    .ToDictionary(
+                        kvp => kvp.Key,
+                        kvp => kvp.Value!.Errors
+                            .Select(e => string.IsNullOrWhiteSpace(e.ErrorMessage) ? "Giá trị không hợp lệ." : e.ErrorMessage)
+                            .Distinct()
+                            .ToArray());
+
+                var response = new ApiErrorResponse
+                {
+                    StatusCode = StatusCodes.Status400BadRequest,
+                    Error = "VALIDATION_ERROR",
+                    Message = "Dữ liệu không hợp lệ.",
+                    Errors = errors,
+                    TraceId = context.HttpContext.TraceIdentifier,
+                    Timestamp = DateTime.UtcNow
+                };
+
+                return new BadRequestObjectResult(response);
+            };
+        });
     builder.Services.AddEndpointsApiExplorer();
     builder.Services.AddSwaggerGen(options =>
     {

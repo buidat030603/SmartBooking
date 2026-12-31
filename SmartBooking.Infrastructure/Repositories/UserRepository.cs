@@ -30,6 +30,29 @@ public sealed class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Email == normalizedEmail, cancellationToken);
     }
 
+    public async Task<User?> GetByIdWithRoleAsNoTrackingAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Users
+            .AsNoTracking()
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+    }
+
+    public async Task<User?> GetByIdWithRoleForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        // Có tracking để EF Core phát hiện thay đổi FullName/PhoneNumber/UpdatedAt khi SaveChangesAsync().
+        return await _context.Users
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+    }
+
+    public async Task<User?> GetByIdForUpdateAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        // Không cần Include(Role) khi đổi mật khẩu để tránh JOIN thừa.
+        return await _context.Users
+            .FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+    }
+
     public async Task<Role?> GetRoleByNameAsync(string roleName, CancellationToken cancellationToken = default)
     {
         // Dùng AsNoTracking() vì chỉ cần đọc Role.Id và Role.Name, không sửa bảng Roles.
@@ -92,6 +115,27 @@ public sealed class UserRepository : IUserRepository
                 .SetProperty(rt => rt.IsRevoked, true)
                 .SetProperty(rt => rt.RevokedAt, revokedAt),
                 cancellationToken);
+    }
+
+    public async Task SaveChangesAndRevokeAllRefreshTokensAsync(
+        Guid userId,
+        DateTime revokedAt,
+        CancellationToken cancellationToken = default)
+    {
+        // Bọc cập nhật mật khẩu và thu hồi toàn bộ Refresh Token trong 1 Transaction (all-or-nothing)
+        // để tránh trường hợp mật khẩu đã đổi nhưng phiên đăng nhập cũ chưa bị thu hồi khi xảy ra lỗi giữa chừng.
+        await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        await _context.RefreshTokens
+            .Where(rt => rt.UserId == userId && !rt.IsRevoked)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(rt => rt.IsRevoked, true)
+                .SetProperty(rt => rt.RevokedAt, revokedAt),
+                cancellationToken);
+
+        await transaction.CommitAsync(cancellationToken);
     }
 
     public async Task SaveChangesAsync(CancellationToken cancellationToken = default)

@@ -43,9 +43,9 @@ SmartBooking API - Project Context & AI Collaboration Guide
 5. Tối ưu token: Chỉ đọc `DATABASE_SCHEMA.md` khi làm các tác vụ liên quan đến Entity, EF Core, Migration, Dapper hoặc SQL Server.
 
 ## 4. Trạng thái hiện tại (Luôn giữ ngắn gọn)
-• Giai đoạn: Đã xong Task 1–8 (Nền tảng Clean Architecture, DB 8 bảng, Seed Data, Global Exception Handling + Serilog, đầy đủ Auth: Register/Login JWT/Refresh Token Rotation/Logout + Swagger Bearer, đã review & fix sạch).
+• Giai đoạn: Đã xong Task 1–12 (Nền tảng Clean Architecture, DB 8 bảng, Auth JWT + Refresh Token Rotation, User Profile/ChangePassword, Branches CRUD, Courts tìm kiếm/lọc/phân trang/CRUD với `RowVersion`, PricingRules chống chồng chéo có khóa dòng `UPDLOCK, HOLDLOCK`; đã review & sửa sạch 15/15 lỗi).
 
-• Việc ưu tiên ngày mai: Làm **Task 9** – API Xem/Cập nhật thông tin cá nhân & Đổi mật khẩu (kết thúc Tuần 1), sau đó sang **Task 10** (Branches CRUD).
+• Việc ưu tiên ngày mai: Làm **Task 13** – Tích hợp Redis Cache cho danh sách sân & bảng giá (+ Cache Invalidation khi sửa), sau đó sang **Task 14–15** (Slot Grid & tính tiền tự động).
 
 ## 5. Quy trình "Chốt ngày" (Trigger: `/chotngay` hoặc "Tổng kết ngày")
 Khi người dùng gõ `/chotngay` hoặc "Tổng kết ngày", AI BẮT BUỘC thực hiện 3 việc sau mà không cần hỏi lại:
@@ -69,12 +69,12 @@ Khi người dùng gõ `/chotngay` hoặc "Tổng kết ngày", AI BẮT BUỘC 
 - [x] **Task 6:** API Đăng ký (`Register`) + FluentValidation + BCrypt + gán role `Customer`
 - [x] **Task 7:** API Đăng nhập (`Login`) trả JWT Access + Refresh Token (lưu DB, cấu hình Swagger Auth)
 - [x] **Task 8:** API Làm mới Token (Refresh Token Rotation) & Đăng xuất (`IsRevoked = 1`)
-- [ ] **Task 9:** API Xem/Cập nhật thông tin cá nhân & Đổi mật khẩu
+- [x] **Task 9:** API Xem/Cập nhật thông tin cá nhân & Đổi mật khẩu
 
 ### Tuần 2 (29/12 – 04/01): Chi nhánh, Sân, Giá động & Đặt sân lõi
-- [ ] **Task 10:** API Quản lý Chi nhánh (`Branches`) CRUD
-- [ ] **Task 11:** API Xem, tìm kiếm, lọc & phân trang Sân (`Courts`, dùng `AsNoTracking()`)
-- [ ] **Task 12:** API Quản lý Sân & Bảng giá động (`PricingRules` – tránh chồng chéo khung giờ)
+- [x] **Task 10:** API Quản lý Chi nhánh (`Branches`) CRUD
+- [x] **Task 11:** API Xem, tìm kiếm, lọc & phân trang Sân (`Courts`, dùng `AsNoTracking()`)
+- [x] **Task 12:** API Quản lý Sân & Bảng giá động (`PricingRules` – tránh chồng chéo khung giờ)
 - [ ] **Task 13:** Tích hợp Redis Cache cho danh sách sân & bảng giá (+ Cache Invalidation khi sửa)
 - [ ] **Task 14:** API Kiểm tra khung giờ trống theo sân & ngày (Slot Grid `Available`/`Pending`/`Confirmed` + giá từng ô)
 - [ ] **Task 15:** Logic tính tiền tự động dựa trên `PricingRules` (qua nhiều khung giá, fallback `BasePricePerHour`)
